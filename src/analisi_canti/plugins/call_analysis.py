@@ -3,7 +3,6 @@ plugin for call analysis
 """
 
 import json
-import sys
 from pathlib import Path
 
 import librosa
@@ -36,6 +35,8 @@ try:
     from ..call_schema import ensure_calls, get_calls
 except ImportError:
     from analisi_canti.call_schema import ensure_calls, get_calls
+
+__version__ = "0.1.0"
 
 DEFAULT_PARAMETERS = {
     "WINDOW_SIZE": 70,
@@ -253,6 +254,7 @@ class Main(QWidget):
 
         self.wav_file = None
         self.project_parameters = None
+        self.show_spectrum_warning = True
 
         if self.wav_file_list:
             self.wav_file = self.wav_file_list[0]
@@ -342,7 +344,7 @@ class Main(QWidget):
         top_layout.addSpacing(16)
 
         self.help_zoom_btn = QPushButton("? Zoom IN/OUT")
-        #self.help_zoom_btn.setFixedWidth(30)
+        # self.help_zoom_btn.setFixedWidth(30)
         self.help_zoom_btn.clicked.connect(self.show_zoom_help)
         top_layout.addWidget(self.help_zoom_btn)
         top_layout.addSpacing(16)
@@ -712,6 +714,7 @@ class Main(QWidget):
                 "- Left double-click: return to the full view (zoom out)."
             ),
         )
+
     def show_zoom_help(self):
         QMessageBox.information(
             self,
@@ -800,16 +803,24 @@ class Main(QWidget):
                 self.trova_picchi()
                 self.plot_wav()
 
+                self.status_bar.showMessage("")
+
         if self.cid_click is not None:
             self.canvas.mpl_disconnect(self.cid_click)
 
         self.cid_click = self.canvas.mpl_connect("button_press_event", onclick)
 
+        self.status_bar.showMessage(
+            "Click twice on the plot to select the call start and end."
+        )
+
+        """
         QMessageBox.information(
             self,
             "Selection in progress",
             "Click twice on the plot to select the call start and end.",
         )
+        """
 
     def envelope(self, reset_manual=True):
         try:
@@ -1112,16 +1123,33 @@ class Main(QWidget):
             ]
         self.plot_wav()
 
+    def warning_spectrum_not_computed(self):
+        if not getattr(self, "show_spectrum_warning", True):
+            return
+
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Warning)
+        msg.setWindowTitle("")
+        msg.setText("Warning: Spectrum not computed!")
+
+        checkbox = QCheckBox("Do not show this message")
+        msg.setCheckBox(checkbox)
+
+        msg.exec()
+
+        if checkbox.isChecked():
+            self.show_spectrum_warning = False
+
     def save_results_clicked(self):
         """ """
 
         if not Path(self.json_file_path).is_file():
             QMessageBox.warning(self, "", "Project JSON not found")
             return
-        
-        if self.results_dict["spectrum"] == None:
-            QMessageBox.warning(self, "", "Warning: Spectrum not computed!")
-        
+
+        if self.results_dict["spectrum"] is None and self.show_spectrum_warning:
+            # QMessageBox.warning(self, "", "Warning: Spectrum not computed!")
+            self.warning_spectrum_not_computed()
 
         with open(self.json_file_path, "r", encoding="utf-8") as f:
             parameters = json.load(f)
@@ -1230,7 +1258,10 @@ class Main(QWidget):
         name_outfile = Path(self.json_file_path).with_suffix(".csv")
         self.df_results.to_csv(name_outfile, sep=";", encoding="utf-8", index=False)
         if not self.automatic:
-            self.status_bar.showMessage(f"Results saved in {self.json_file_path}", 5000)
+            self.status_bar.showMessage(
+                f"Results saved in {self.json_file_path}{' ⚠️ Spectrum not computed' if self.results_dict['spectrum'] is None else ''}",
+                5000,
+            )
 
     def next_file_clicked(self):
         if not self.wav_file_list:
@@ -1309,7 +1340,7 @@ class Main(QWidget):
 
         if clicked == btn_annulla:
             return
-        
+
         self.trova_inizio_manuale = False
         only_missing = clicked == btn_solo_non_analizzati
         print(f"only_missing : {only_missing}")

@@ -38,8 +38,8 @@ from PySide6.QtWidgets import (
 )
 from scipy.io import wavfile
 
-__version__ = "0.4.0"
-__version_date__ = "2026-06-11"
+__version__ = "0.4.1"
+__version_date__ = "2026-07-06"
 
 
 from .call_schema import get_calls

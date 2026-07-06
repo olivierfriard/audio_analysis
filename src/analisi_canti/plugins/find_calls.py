@@ -30,6 +30,8 @@ try:
 except ImportError:
     from analisi_canti.call_schema import get_calls
 
+__version__ = "0.1.0"
+
 
 class Main(QWidget):
     plugin_name = "Find calls"
